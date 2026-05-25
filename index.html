@@ -1,0 +1,178 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>The Spy Owly Deluxe</title>
+<style>
+body{margin:0;overflow:hidden;font-family:Trebuchet MS;background:linear-gradient(#6aa6d9,#dff5c9)}
+h1{position:absolute;top:5px;left:50%;transform:translateX(-50%);color:#fff;text-shadow:3px 3px 6px #000}
+#scene{width:100vw;height:100vh}
+.panel{position:absolute;background:#fff;border:4px solid #222;border-radius:12px;padding:12px;display:none;z-index:20;width:360px;max-height:70vh;overflow:auto}
+.close{float:right;color:red;font-weight:bold;cursor:pointer;font-size:22px}
+.btn{position:absolute;padding:8px 12px;font-size:18px;z-index:15}
+#qbox{position:absolute;left:50%;top:110px;transform:translateX(-50%);width:760px;background:rgba(255,255,255,.95);padding:15px;border-radius:12px;border:3px solid #222}
+.option{display:block;margin:8px;padding:10px;font-size:18px}
+#owl{position:absolute;left:45%;top:70%;font-size:60px;cursor:grab;z-index:10}
+#gameover,#victory{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:white;padding:30px;border:5px solid black;z-index:50;text-align:center}
+.flag{width:60px;height:35px;border:2px solid black;display:inline-block;margin:4px;cursor:pointer}
+.selected{outline:5px solid gold}
+@keyframes sway{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+.tree{animation:sway 5s infinite ease-in-out}
+@keyframes crowmove{0%{transform:translateX(0)}50%{transform:translateX(20px)}100%{transform:translateX(0)}}
+.crowworker{animation:crowmove 2s infinite}
+</style>
+</head>
+<body>
+<h1>🦉 THE SPY OWLY - DELUXE EDITION</h1>
+
+<button class="btn" style="left:10px;top:10px" onclick="showP('key')">Secret Code Key</button>
+<button class="btn" style="left:10px;top:55px" onclick="showP('flags')">Flags</button>
+<button class="btn" style="right:10px;top:10px" onclick="showP('inst')">Instructions</button>
+<button class="btn" style="right:10px;top:55px" onclick="showP('signalPanel')">Secret Code</button>
+
+<svg id="scene" viewBox="0 0 1600 900">
+<rect width="1600" height="900" fill="transparent"/>
+
+<g class="tree">
+<rect x="180" y="380" width="80" height="420" fill="#5f3415"/>
+<circle cx="220" cy="280" r="180" fill="#2f6e2f"/>
+<circle cx="120" cy="310" r="120" fill="#377d37"/>
+<circle cx="320" cy="310" r="120" fill="#377d37"/>
+<text x="140" y="260" font-size="60">🦉</text>
+<text x="260" y="320" font-size="50">🦉</text>
+<text x="170" y="370" font-size="50">🦉</text>
+</g>
+
+<g class="tree">
+<rect x="1260" y="380" width="80" height="420" fill="#5f3415"/>
+<circle cx="1300" cy="280" r="180" fill="#244d24"/>
+<circle cx="1200" cy="310" r="120" fill="#2d5e2d"/>
+<circle cx="1400" cy="310" r="120" fill="#2d5e2d"/>
+<g class="crowworker">
+<image href="data:image/png;base64," x="1240" y="170" width="120" height="120"/>
+</g>
+<text id="crowAction" x="1130" y="520" font-size="28">Crows are gathering wood...</text>
+</g>
+</svg>
+
+<div id="owl">🦉</div>
+
+<div id="qbox"></div>
+
+<div id="inst" class="panel"><span class="close" onclick="hideP('inst')">✖</span>
+<h3>Plot</h3>
+You are a Spy Owl inside enemy territory. Observe the crows, form a hypothesis, test it, send coded warnings, and save the owl colony.
+</div>
+
+<div id="key" class="panel"><span class="close" onclick="hideP('key')">✖</span>
+<b>Signals</b><br>
+Two tweets + one twoo = Full attack from crows<br>
+One twoo + two tweets = Time to flee<br>
+One hoot = Danger<br>
+One tweet = Time to attack<br>
+One twoo = Fine<br>
+Four hoots = Fire
+</div>
+
+<div id="flags" class="panel"><span class="close" onclick="hideP('flags')">✖</span>
+<div class="flag" style="background:red" onclick="sf('red',this)"></div>
+<div class="flag" style="background:blue" onclick="sf('blue',this)"></div>
+<div class="flag" style="background:green" onclick="sf('green',this)"></div>
+<div class="flag" style="background:yellow" onclick="sf('yellow',this)"></div>
+<div class="flag" style="background:white" onclick="sf('white',this)"></div>
+<br><button onclick="submitFlag()">Submit Flag</button>
+<div id="flagMsg"></div>
+</div>
+
+<div id="signalPanel" class="panel"><span class="close" onclick="hideP('signalPanel')">✖</span>
+<select id="sig">
+<option>Danger</option>
+<option>Fire</option>
+<option>Time to flee</option>
+<option>Full attack</option>
+<option>Time to attack</option>
+</select>
+<button onclick="submitSignal()">Send</button>
+<div id="sigMsg"></div>
+</div>
+
+<div id="gameover"><h1 style="color:red">☠ GAME OVER ☠</h1><button onclick="restartGame()">Play Again</button></div>
+<div id="victory"><h1>🏆 OWL COLONY SAVED!</h1><button onclick="restartGame()">Play Again</button></div>
+
+<script>
+let step=0, selectedFlag="";
+const stages=[
+{action:"Crows are gathering wood...",q:"What are the crows doing?",a:1,opts:["Building a nest","Starting a fire","Decoration"]},
+{q:"Best way to test the hypothesis?",a:2,opts:["Wait for leader","Wait one day","Capture a crow guard"]},
+{type:"signal"},
+{action:"Crows collect thread and honey...",q:"Most likely plan?",a:0,opts:["Sticky trap","Nest building","Barrier"]},
+{q:"Best experiment?",a:1,opts:["Stand outside","Use a decoy owl","Do nothing"]},
+{type:"flag"},
+{action:"Crows wear armor and train...",q:"What are they doing?",a:0,opts:["Preparing for war","Exercising","Routine"]},
+{type:"flag"},
+{type:"signal"},
+];
+
+function render(){
+ if(step>=stages.length){victory();return;}
+ let s=stages[step];
+ if(s.action) document.getElementById("crowAction").textContent=s.action;
+
+ if(s.type==="flag"){
+   qbox.innerHTML="<h2>Wave a warning flag using the Flags button.</h2>";
+   return;
+ }
+ if(s.type==="signal"){
+   qbox.innerHTML="<h2>Send a coded owl signal using the Secret Code button.</h2>";
+   return;
+ }
+ let h="<h2>"+s.q+"</h2>";
+ s.opts.forEach((o,i)=>h+=`<button class='option' onclick='answer(${i})'>${o}</button>`);
+ qbox.innerHTML=h;
+}
+function answer(i){
+ if(i!==stages[step].a){lose();return;}
+ step++; render();
+}
+function submitFlag(){
+ if(!["red","yellow"].includes(selectedFlag)){ if(selectedFlag==="white"){lose()} else lose(); return; }
+ document.getElementById("flagMsg").innerHTML="✔ Owls prepare successfully.";
+ if(stages[step].type==="flag"){step++;render();}
+}
+function submitSignal(){
+ let v=document.getElementById("sig").value;
+ if(step===2){
+   if(v==="Danger"||v==="Fire"){document.getElementById("sigMsg").innerHTML="Useful warning sent."; step++; render();}
+   else lose();
+ } else {
+   if(v==="Danger"||v==="Time to attack"||v==="Full attack"){step++; render();}
+   else lose();
+ }
+}
+function sf(c,e){
+ selectedFlag=c;
+ document.querySelectorAll('.flag').forEach(x=>x.classList.remove('selected'));
+ e.classList.add('selected');
+}
+function lose(){document.getElementById("gameover").style.display="block";}
+function victory(){document.getElementById("victory").style.display="block";}
+function restartGame(){
+ step=0;selectedFlag="";
+ document.getElementById("gameover").style.display="none";
+ document.getElementById("victory").style.display="none";
+ render();
+}
+function showP(i){document.getElementById(i).style.display="block";}
+function hideP(i){document.getElementById(i).style.display="none";}
+
+const owl=document.getElementById("owl");
+owl.onmousedown=e=>{
+ let ox=e.offsetX,oy=e.offsetY;
+ document.onmousemove=m=>{owl.style.left=(m.pageX-ox)+"px";owl.style.top=(m.pageY-oy)+"px";};
+ document.onmouseup=()=>document.onmousemove=null;
+};
+render();
+</script>
+</body>
+</html>
